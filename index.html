@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>音楽メーカー</title>
+  <style>
+    :root {
+      --bg-color: #0f172a;
+      --card-bg: #1e293b;
+      --accent-color: #38bdf8;
+      --accent-hover: #0284c7;
+      --text-color: #f8fafc;
+      --border-color: #334155;
+      --danger-color: #ef4444;
+      --warning-color: #f59e0b;
+      --success-color: #10b981;
+      --action-bar-height: 54px;
+      --tab-bar-height: 60px;
+    }
+
+    /* 文字入力欄以外はテキスト選択・長押し選択を全無効化 */
+    *, *:before, *:after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    input[type="text"], textarea {
+      font-size: 16px !important;
+      -webkit-user-select: text !important;
+      -moz-user-select: text !important;
+      -ms-user-select: text !important;
+      user-select: text !important;
+      -webkit-touch-callout: default !important;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      -webkit-text-size-adjust: 100%;
+    }
+
+    /* 全体構造 */
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      max-width: 500px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    /* ヘッダー */
+    .app-header {
+      padding: 10px 16px 6px;
+      text-align: center;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+
+    .app-header h1 {
+      font-size: 1.1rem;
+      margin: 0;
+    }
+
+    /* メインコンテンツ表示エリア */
+    .app-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      padding-bottom: calc(var(--action-bar-height) + var(--tab-bar-height) + 16px);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-page {
+      display: none;
+    }
+
+    .tab-page.active {
+      display: block;
+    }
+
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 0.85rem;
+      font-weight: bold;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .control-group {
+      margin-bottom: 10px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      margin-bottom: 4px;
+      color: #cbd5e1;
+    }
+
+    .control-group label span.val {
+      color: var(--accent-color);
+      font-weight: bold;
+    }
+
+    input[type="range"], select, input[type="text"] {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-color);
+      padding: 8px;
+      outline: none;
+      font-size: 0.85rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      height: 6px;
+      border: none;
+      border-radius: 3px;
+      background: #334155;
+      padding: 0;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      cursor: pointer;
+    }
+
+    /* 4段鍵盤レイアウト */
+    .piano-four-tier {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .tier-title {
+      font-size: 0.65rem;
+      color: #94a3b8;
+      margin-bottom: 2px;
+      font-weight: 600;
+    }
+
+    .octave-container {
+      position: relative;
+      display: flex;
+      height: 70px;
+      width: 100%;
+      background: #090d16;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 2px;
+      touch-action: pan-y;
+    }
+
+    .white-keys {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+
+    .key {
+      cursor: pointer;
+      transition: transform 0.05s ease, background-color 0.05s ease;
+    }
+
+    .key.white {
+      flex: 1;
+      height: 100%;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 0 0 4px 4px;
+      color: #334155;
+      font-size: 0.55rem;
+      font-weight: bold;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 3px;
+      z-index: 1;
+    }
+
+    .key.white.active {
+      background: #38bdf8 !important;
+      color: #0f172a !important;
+      transform: scale(0.96);
+    }
+
+    .key.black {
+      position: absolute;
+      top: 2px;
+      height: 58%;
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 0 0 3px 3px;
+      z-index: 2;
+    }
+
+    .key.black.active {
+      background: #0284c7 !important;
+      transform: scale(0.94);
+    }
+
+    /* ヒントで光るアニメーション */
+    .key.hint-glow-white {
+      background: #f59e0b !important;
+      box-shadow: 0 0 12px #f59e0b !important;
+    }
+
+    .key.hint-glow-black {
+      background: #d97706 !important;
+      box-shadow: 0 0 12px #f59e0b !important;
+    }
+
+    /* 黒鍵の位置 */
+    .key.black[data-keyindex="0"] { left: calc(14.2857% * 1 - 4.5%); width: 9%; }
+    .key.black[data-keyindex="1"] { left: calc(14.2857% * 2 - 4.5%); width: 9%; }
+    .key.black[data-keyindex="3"] { left: calc(14.2857% * 4 - 4.5%); width: 9%; }
+    .key.black[data-keyindex="4"] { left: calc(14.2857% * 5 - 4.5%); width: 9%; }
+    .key.black[data-keyindex="5"] { left: calc(14.2857% * 6 - 4.5%); width: 9%; }
+
+    /* 記録トグル */
+    .record-toggle-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 6px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .record-toggle-label {
+      font-size: 0.8rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: #334155;
+      transition: .2s;
+      border-radius: 22px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider { background-color: var(--danger-color); }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    /* 特殊ボタン＆押し込みアニメーション */
+    .special-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
+
+    .btn-special {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #0f172a;
+      color: #f8fafc;
+      font-weight: bold;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.1s ease;
+    }
+
+    .btn-special:active {
+      transform: scale(0.92);
+      border-color: var(--accent-color);
+      background: #1e293b;
+    }
+
+    /* シーケンス表示 */
+    .sequence-display {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 52px;
+      background: #090d16;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px;
+      align-items: center;
+    }
+
+    .cursor-start-btn {
+      background: #0f172a;
+      border: 1px dashed var(--accent-color);
+      color: var(--accent-color);
+      padding: 4px 8px;
+      border-radius: 12px;
+      font-size: 0.7rem;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+
+    .cursor-start-btn:active { transform: scale(0.92); }
+
+    .cursor-start-btn.selected {
+      background: var(--accent-color);
+      color: #0f172a;
+      font-weight: bold;
+    }
+
+    .note-tag {
+      background: #1e293b;
+      border: 1px solid var(--accent-color);
+      color: var(--accent-color);
+      border-radius: 14px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.08s, background-color 0.15s, border-color 0.15s;
+    }
+
+    .note-tag:active { transform: scale(0.92); }
+
+    .note-tag.type-extend { border-color: #a855f7; color: #c084fc; }
+    .note-tag.type-rest { border-color: #64748b; color: #94a3b8; }
+
+    /* 挿入先選択ハイライト */
+    .note-tag.cursor-selected {
+      background: #0284c7;
+      color: #ffffff !important;
+      border-color: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+    }
+
+    .note-tag.cursor-selected::after {
+      content: '◀挿入先';
+      position: absolute;
+      top: -14px;
+      right: -2px;
+      font-size: 0.55rem;
+      background: var(--accent-color);
+      color: #0f172a;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+
+    /* 再生中リアルタイムハイライト */
+    .note-tag.playing-now {
+      background: #f59e0b !important;
+      color: #0f172a !important;
+      border-color: #fbbf24 !important;
+      box-shadow: 0 0 12px #f59e0b;
+      transform: scale(1.1);
+      z-index: 10;
+    }
+
+    .note-tag .btn-remove {
+      cursor: pointer;
+      color: #94a3b8;
+      font-size: 0.85rem;
+      margin-left: 2px;
+    }
+
+    .note-tag.cursor-selected .btn-remove {
+      color: #f1f5f9;
+    }
+
+    /* 音高変更ツールバー & 十字キーバー */
+    .pitch-editor-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .editor-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-pitch {
+      flex: 1;
+      padding: 8px 4px;
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      color: var(--text-color);
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: transform 0.08s;
+    }
+
+    .btn-pitch:active {
+      transform: scale(0.92);
+      background: var(--accent-hover);
+      color: #0f172a;
+    }
+
+    .btn-nav {
+      flex: 1;
+      padding: 8px;
+      background: #1e293b;
+      border: 1px solid var(--accent-color);
+      color: var(--accent-color);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s;
+    }
+
+    .btn-nav:active {
+      transform: scale(0.92);
+      background: var(--accent-color);
+      color: #0f172a;
+    }
+
+    /* ゲームタブ要素 */
+    .game-card {
+      text-align: center;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 1px solid var(--accent-color);
+    }
+
+    .game-timer {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: var(--warning-color);
+      font-family: monospace;
+      margin: 4px 0;
+    }
+
+    .game-question-box {
+      background: #090d16;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      margin: 8px 0;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .game-lyrics {
+      font-size: 1rem;
+      font-weight: bold;
+      color: var(--accent-color);
+      line-height: 1.4;
+    }
+
+    .game-answer-title {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: var(--success-color);
+      margin-top: 6px;
+    }
+
+    .game-btn-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .game-btn {
+      flex: 1;
+      padding: 10px 4px;
+      border-radius: 8px;
+      border: none;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: #0f172a;
+      transition: transform 0.08s;
+    }
+
+    .game-btn:active { transform: scale(0.94); }
+    .game-btn.start { background-color: var(--success-color); color: #fff; }
+    .game-btn.correct { background-color: var(--warning-color); }
+    .game-btn.pass { background-color: #475569; color: #fff; }
+    .game-btn.support { background-color: #a855f7; color: #fff; }
+
+    /* 保存済みリスト */
+    .saved-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .saved-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f172a;
+      border: 1px solid var(--border-color);
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+
+    .saved-item-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 130px;
+    }
+
+    .saved-item-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .btn-sm {
+      padding: 5px 8px;
+      font-size: 0.7rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      transition: transform 0.08s;
+    }
+
+    .btn-sm:active { transform: scale(0.92); }
+    .btn-code { background-color: #059669; color: #fff; }
+
+    /* ボトム固定エリア */
+    .fixed-bottom-wrapper {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 500px;
+      z-index: 50;
+      background-color: #0f172a;
+      border-top: 1px solid var(--border-color);
+      box-shadow: 0 -4px 12px rgba(0,0,0,0.4);
+    }
+
+    /* アクションバー (再生 / ランダム / クリア) */
+    .action-bar {
+      display: flex;
+      height: var(--action-bar-height);
+      padding: 6px 12px;
+      gap: 8px;
+      background-color: #1e293b;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .btn-action {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #0f172a;
+      transition: transform 0.08s;
+    }
+
+    .btn-action.play { background-color: var(--accent-color); }
+    .btn-action.random { background-color: var(--warning-color); }
+    .btn-action.clear { background-color: #334155; color: #f8fafc; }
+
+    .btn-action:active {
+      transform: scale(0.94);
+      opacity: 0.9;
+    }
+
+    /* タブメニュー (楽器 / 楽譜 / ゲーム / 楽曲 / 設定) */
+    .tab-bar {
+      display: flex;
+      height: var(--tab-bar-height);
+    }
+
+    .tab-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 0.65rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      gap: 2px;
+      transition: transform 0.08s;
+    }
+
+    .tab-item:active { transform: scale(0.92); }
+    .tab-item .icon { font-size: 1.0rem; }
+    .tab-item.active { color: var(--accent-color); }
+
+    /* モーダル */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+      width: 100%;
+      max-width: 320px;
+      text-align: center;
+    }
+
+    .modal-title { font-size: 0.95rem; font-weight: bold; margin-bottom: 6px; }
+    .modal-msg { font-size: 0.8rem; color: #cbd5e1; margin-bottom: 14px; }
+    .modal-actions { display: flex; gap: 8px; }
+
+    .btn-modal {
+      flex: 1;
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      font-size: 0.85rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+    .btn-modal:active { transform: scale(0.94); }
+    .btn-modal.cancel { background-color: #334155; color: #fff; }
+    .btn-modal.danger { background-color: var(--danger-color); color: #fff; }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <h1>音楽メーカー</h1>
+    </header>
+
+    <!-- タブ切り替えメイン領域 -->
+    <main class="app-content">
+
+      <!-- タブ 1: 楽器 (4段鍵盤) -->
+      <div class="tab-page active" id="page-instrument">
+        <div class="card">
+          <div class="record-toggle-box">
+            <div class="record-toggle-label">
+              <span id="record-status-icon">🔴</span>
+              <span id="record-status-text">記録モード: ON</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="record-toggle" checked onchange="toggleRecordMode()">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <!-- 4段ピアノキーボード -->
+          <div class="piano-four-tier">
+            <div>
+              <div class="tier-title">最上段（超高音域: C6〜B6）</div>
+              <div class="octave-container" id="tier-hi"></div>
+            </div>
+            <div>
+              <div class="tier-title">上段（高音域: C5〜B5）</div>
+              <div class="octave-container" id="tier-top"></div>
+            </div>
+            <div>
+              <div class="tier-title">中段（中音域: C4〜B4）</div>
+              <div class="octave-container" id="tier-mid"></div>
+            </div>
+            <div>
+              <div class="tier-title">下段（低音域: C3〜B3）</div>
+              <div class="octave-container" id="tier-bot"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- タブ 2: 楽譜 (シーケンス確認＆編集) -->
+      <div class="tab-page" id="page-score">
+        <div class="card">
+          <div class="card-title">
+            <span>🎼 音符の挿入位置とピッチ調整</span>
+            <span style="font-size: 0.75rem; color: #94a3b8; font-weight: normal;">タップで挿入位置を選択</span>
+          </div>
+
+          <!-- シーケンス表示 -->
+          <div class="sequence-display" id="sequence-display"></div>
+
+          <!-- 伸ばし & 休符 コントロール (楽譜タブへ移動) -->
+          <div class="special-controls">
+            <button class="btn-special" onclick="addSpecial('extend')">〰️ 伸ばし</button>
+            <button class="btn-special" onclick="addSpecial('rest')">⏸️ 休符</button>
+          </div>
+
+          <!-- 選択中音符の高さ変更 & 十字キー移動ツールバー -->
+          <div class="pitch-editor-bar">
+            <!-- 十字キー操作（カーソル移動） -->
+            <div class="editor-row">
+              <button class="btn-nav" onclick="moveCursor(-1)">◀ 左へ移動</button>
+              <button class="btn-nav" onclick="moveCursor(1)">右へ移動 ▶</button>
+            </div>
+
+            <!-- 音高調整操作 -->
+            <div class="editor-row">
+              <button class="btn-pitch" onclick="shiftSelectedPitch(1)">
+                <span>♯ (+1半音)</span>
+                <span style="font-size: 0.6rem; color:#94a3b8;">半音上げる</span>
+              </button>
+              <button class="btn-pitch" onclick="shiftSelectedPitch(-1)">
+                <span>♭ (-1半音)</span>
+                <span style="font-size: 0.6rem; color:#94a3b8;">半音下げる</span>
+              </button>
+              <button class="btn-pitch" onclick="shiftSelectedOctave(1)">
+                <span>▲ (+1オクターブ)</span>
+                <span style="font-size: 0.6rem; color:#94a3b8;">1音域上げる</span>
+              </button>
+              <button class="btn-pitch" onclick="shiftSelectedOctave(-1)">
+                <span>▼ (-1オクターブ)</span>
+                <span style="font-size: 0.6rem; color:#94a3b8;">1音域下げる</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- タブ 3: ゲーム (歌詞当てクイズ) -->
+      <div class="tab-page" id="page-game">
+        <div class="card game-card">
+          <div class="card-title" style="justify-content: center;">🎮 歌詞当てゲーム</div>
+          <div class="game-timer" id="game-timer">01:00</div>
+
+          <div class="game-question-box">
+            <div id="game-question-lyrics" class="game-lyrics">「スタート」ボタンを押してね！</div>
+            <div id="game-answer-title" class="game-answer-title" style="display:none;"></div>
+          </div>
+
+          <div class="game-btn-row">
+            <button class="game-btn start" id="btn-game-start" onclick="startGame()">スタート</button>
+            <button class="game-btn correct" onclick="handleGameCorrect()">正解！</button>
+            <button class="game-btn pass" onclick="nextGameQuestion()">パス</button>
+            <button class="game-btn support" onclick="showGameSupport()">サポート</button>
+          </div>
+        </div>
+
+        <!-- ゲーム用ピアノ鍵盤（演奏・ヒント用） -->
+        <div class="card">
+          <div class="piano-four-tier">
+            <div>
+              <div class="tier-title">最上段（超高音域: C6〜B6）</div>
+              <div class="octave-container" id="game-tier-hi"></div>
+            </div>
+            <div>
+              <div class="tier-title">上段（高音域: C5〜B5）</div>
+              <div class="octave-container" id="game-tier-top"></div>
+            </div>
+            <div>
+              <div class="tier-title">中段（中音域: C4〜B4）</div>
+              <div class="octave-container" id="game-tier-mid"></div>
+            </div>
+            <div>
+              <div class="tier-title">下段（低音域: C3〜B3）</div>
+              <div class="octave-container" id="game-tier-bot"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- タブ 4: 楽曲 (保存・読み込み) -->
+      <div class="tab-page" id="page-songs">
+        <div class="card">
+          <div class="card-title">💾 現在の曲を保存</div>
+          <div class="control-group">
+            <input type="text" id="sfx-name" placeholder="曲の名前 (例: コイン音)">
+          </div>
+          <button class="btn-action play" onclick="saveSFX()" style="width: 100%; padding: 10px; border-radius: 6px;">保存する</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎵 マイ音楽一覧</div>
+          <div class="saved-list" id="saved-list"></div>
+        </div>
+      </div>
+
+      <!-- タブ 5: 設定 (音色・バックアップ) -->
+      <div class="tab-page" id="page-settings">
+        <div class="card">
+          <div class="card-title">⚙️ 音色・テンポ設定</div>
+          <div class="control-group">
+            <label>波形タイプ (音色)</label>
+            <select id="waveform" onchange="updateUI()">
+              <option value="triangle" selected>三角波 (triangle / やわらかい)</option>
+              <option value="square">矩形波 (square / 8bitピコピコ)</option>
+              <option value="sine">正弦波 (sine / 丸い音)</option>
+              <option value="sawtooth">ノコギリ波 (sawtooth / 鋭い)</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label>1ステップの間隔: <span class="val" id="val-speed">0.08 秒</span></label>
+            <input type="range" id="speed" min="0.02" max="0.3" step="0.01" value="0.08" oninput="updateUI()">
+          </div>
+          <div class="control-group">
+            <label>基本余韻 (音の長さ): <span class="val" id="val-dur">0.15 秒</span></label>
+            <input type="range" id="duration" min="0.05" max="0.8" step="0.01" value="0.15" oninput="updateUI()">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📦 バックアップ & 復元</div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn-action clear" onclick="exportBackup()" style="flex: 1; padding: 10px;">書き出し</button>
+            <button class="btn-action clear" onclick="document.getElementById('import-file').click()" style="flex: 1; padding: 10px;">読み込み</button>
+          </div>
+          <input type="file" id="import-file" accept=".json" style="display: none;" onchange="importBackup(event)">
+        </div>
+      </div>
+
+    </main>
+
+    <!-- 固定ボトムエリア -->
+    <div class="fixed-bottom-wrapper">
+      <!-- 1段目: 操作アクションバー -->
+      <div class="action-bar">
+        <button class="btn-action play" onclick="playCurrentSFX()">▶ 再生</button>
+        <button class="btn-action random" onclick="generateRandomSFX()">🎲 ランダム</button>
+        <button class="btn-action clear" onclick="confirmClearNotes()">🗑️ クリア</button>
+      </div>
+
+      <!-- 2段目: メニュータブナビゲーション -->
+      <nav class="tab-bar">
+        <button class="tab-item active" onclick="switchTab('instrument', this)">
+          <span class="icon">🎹</span>
+          <span>楽器</span>
+        </button>
+        <button class="tab-item" onclick="switchTab('score', this)">
+          <span class="icon">🎼</span>
+          <span>楽譜</span>
+        </button>
+        <button class="tab-item" onclick="switchTab('game', this)">
+          <span class="icon">🎮</span>
+          <span>ゲーム</span>
+        </button>
+        <button class="tab-item" onclick="switchTab('songs', this)">
+          <span class="icon">🎵</span>
+          <span>楽曲</span>
+        </button>
+        <button class="tab-item" onclick="switchTab('settings', this)">
+          <span class="icon">⚙️</span>
+          <span>設定</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- 確認モーダル -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal">
+      <div class="modal-title" id="modal-title">確認</div>
+      <div class="modal-msg" id="modal-msg">実行してもよろしいですか？</div>
+      <div class="modal-actions">
+        <button class="btn-modal cancel" onclick="closeModal()">キャンセル</button>
+        <button class="btn-modal danger" id="modal-confirm-btn">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let audioCtx = null;
+    let sequence = [];
+    let insertIndex = -1;
+    let isRecording = true;
+    let isPlayingSequence = false;
+    const STORAGE_KEY = 'my_music_maker_list_v7';
+
+    // 初期登録されている童謡曲データ
+    const defaultPresetSongs = [
+      {
+        id: 101,
+        name: 'チューリップ',
+        waveform: 'triangle',
+        speed: 0.12,
+        duration: 0.20,
+        sequence: [
+          { type: 'note', note: 'C4', freq: 261.63 }, { type: 'note', note: 'D4', freq: 293.66 }, { type: 'note', note: 'E4', freq: 329.63 },
+          { type: 'note', note: 'C4', freq: 261.63 }, { type: 'note', note: 'D4', freq: 293.66 }, { type: 'note', note: 'E4', freq: 329.63 },
+          { type: 'note', note: 'G4', freq: 392.00 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'D4', freq: 293.66 }, { type: 'note', note: 'C4', freq: 261.63 }
+        ],
+        lyrics: '「さいた さいた チューリップの はなが〜」'
+      },
+      {
+        id: 102,
+        name: 'かえるの合唱',
+        waveform: 'triangle',
+        speed: 0.12,
+        duration: 0.20,
+        sequence: [
+          { type: 'note', note: 'C4', freq: 261.63 }, { type: 'note', note: 'D4', freq: 293.66 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'F4', freq: 349.23 },
+          { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'D4', freq: 293.66 }, { type: 'note', note: 'C4', freq: 261.63 },
+          { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'F4', freq: 349.23 }, { type: 'note', note: 'G4', freq: 392.00 }, { type: 'note', note: 'A4', freq: 440.00 }
+        ],
+        lyrics: '「かえるの うたが きこえて くるよ〜」'
+      },
+      {
+        id: 103,
+        name: 'きらきら星',
+        waveform: 'triangle',
+        speed: 0.12,
+        duration: 0.20,
+        sequence: [
+          { type: 'note', note: 'C4', freq: 261.63 }, { type: 'note', note: 'C4', freq: 261.63 }, { type: 'note', note: 'G4', freq: 392.00 }, { type: 'note', note: 'G4', freq: 392.00 },
+          { type: 'note', note: 'A4', freq: 440.00 }, { type: 'note', note: 'A4', freq: 440.00 }, { type: 'note', note: 'G4', freq: 392.00 }
+        ],
+        lyrics: '「きらきら ひかる おそらの ほしよ〜」'
+      },
+      {
+        id: 104,
+        name: 'どんぐりころころ',
+        waveform: 'triangle',
+        speed: 0.12,
+        duration: 0.20,
+        sequence: [
+          { type: 'note', note: 'G4', freq: 392.00 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'F4', freq: 349.23 },
+          { type: 'note', note: 'G4', freq: 392.00 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'C4', freq: 261.63 }
+        ],
+        lyrics: '「どんぐり ころころ どんぐりこ〜」'
+      },
+      {
+        id: 105,
+        name: 'めだかの学校',
+        waveform: 'triangle',
+        speed: 0.12,
+        duration: 0.20,
+        sequence: [
+          { type: 'note', note: 'C4', freq: 261.63 }, { type: 'note', note: 'D4', freq: 293.66 }, { type: 'note', note: 'E4', freq: 329.63 }, { type: 'note', note: 'G4', freq: 392.00 },
+          { type: 'note', note: 'A4', freq: 440.00 }, { type: 'note', note: 'G4', freq: 392.00 }, { type: 'note', note: 'A4', freq: 440.00 }, { type: 'note', note: 'G4', freq: 392.00 }
+        ],
+        lyrics: '「めだかの がっこうは かわの なか〜」'
+      }
+    ];
+
+    let gameQuestionsPool = [];
+    let currentQuestion = null;
+    let gameTimerInterval = null;
+    let gameTimeLeft = 60;
+    let currentSupportIndex = 0;
+
+    // 全半音データマップ（C3〜B6）
+    const allNotePitchMap = [
+      { note: 'C3', freq: 130.81 }, { note: 'C#3', freq: 138.59 }, { note: 'D3', freq: 146.83 }, { note: 'D#3', freq: 155.56 },
+      { note: 'E3', freq: 164.81 }, { note: 'F3', freq: 174.61 }, { note: 'F#3', freq: 185.00 }, { note: 'G3', freq: 196.00 },
+      { note: 'G#3', freq: 207.65 }, { note: 'A3', freq: 220.00 }, { note: 'A#3', freq: 233.08 }, { note: 'B3', freq: 246.94 },
+
+      { note: 'C4', freq: 261.63 }, { note: 'C#4', freq: 277.18 }, { note: 'D4', freq: 293.66 }, { note: 'D#4', freq: 311.13 },
+      { note: 'E4', freq: 329.63 }, { note: 'F4', freq: 349.23 }, { note: 'F#4', freq: 369.99 }, { note: 'G4', freq: 392.00 },
+      { note: 'G#4', freq: 415.30 }, { note: 'A4', freq: 440.00 }, { note: 'A#4', freq: 466.16 }, { note: 'B4', freq: 493.88 },
+
+      { note: 'C5', freq: 523.25 }, { note: 'C#5', freq: 554.37 }, { note: 'D5', freq: 587.33 }, { note: 'D#5', freq: 622.25 },
+      { note: 'E5', freq: 659.25 }, { note: 'F5', freq: 698.46 }, { note: 'F#5', freq: 739.99 }, { note: 'G5', freq: 783.99 },
+      { note: 'G#5', freq: 830.61 }, { note: 'A5', freq: 880.00 }, { note: 'A#5', freq: 932.33 }, { note: 'B5', freq: 987.77 },
+
+      { note: 'C6', freq: 1046.50 }, { note: 'C#6', freq: 1108.73 }, { note: 'D6', freq: 1174.66 }, { note: 'D#6', freq: 1244.51 },
+      { note: 'E6', freq: 1318.51 }, { note: 'F6', freq: 1396.91 }, { note: 'F#6', freq: 1479.98 }, { note: 'G6', freq: 1567.98 },
+      { note: 'G#6', freq: 1661.22 }, { note: 'A6', freq: 1760.00 }, { note: 'A#6', freq: 1864.66 }, { note: 'B6', freq: 1975.53 }
+    ];
+
+    // ズームガード
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+          e.preventDefault();
+        }
+      }
+      lastTouchEnd = now;
+    }, { passive: false });
+
+    document.addEventListener('gesturestart', (e) => {
+      e.preventDefault();
+    });
+
+    const octaveTemplate = [
+      { name: 'C', freqRatio: 1.0, black: true, blackName: 'C#', blackFreqRatio: 1.059463 },
+      { name: 'D', freqRatio: 1.122462, black: true, blackName: 'D#', blackFreqRatio: 1.189207 },
+      { name: 'E', freqRatio: 1.259921, black: false },
+      { name: 'F', freqRatio: 1.334840, black: true, blackName: 'F#', blackFreqRatio: 1.414214 },
+      { name: 'G', freqRatio: 1.498307, black: true, blackName: 'G#', blackFreqRatio: 1.587401 },
+      { name: 'A', freqRatio: 1.681793, black: true, blackName: 'A#', blackFreqRatio: 1.781797 },
+      { name: 'B', freqRatio: 1.887749, black: false }
+    ];
+
+    const baseC = {
+      'hi':  { octaveNum: 6, baseFreq: 1046.50 },
+      'top': { octaveNum: 5, baseFreq: 523.25 },
+      'mid': { octaveNum: 4, baseFreq: 261.63 },
+      'bot': { octaveNum: 3, baseFreq: 130.81 }
+    };
+
+    function getOctaveNotes(tierKey) {
+      const config = baseC[tierKey];
+      const notes = [];
+      octaveTemplate.forEach((t, i) => {
+        notes.push({
+          type: 'white',
+          note: `${t.name}${config.octaveNum}`,
+          freq: Math.round(config.baseFreq * t.freqRatio * 100) / 100,
+          index: i
+        });
+        if (t.black) {
+          notes.push({
+            type: 'black',
+            note: `${t.blackName}${config.octaveNum}`,
+            freq: Math.round(config.baseFreq * t.blackFreqRatio * 100) / 100,
+            index: i
+          });
+        }
+      });
+      return notes;
+    }
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function getGainMultiplier(type) {
+      switch (type) {
+        case 'square': return 0.12;
+        case 'sawtooth': return 0.12;
+        case 'sine': return 0.35;
+        case 'triangle':
+        default: return 0.30;
+      }
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll('.tab-page').forEach(page => page.classList.remove('active'));
+      document.querySelectorAll('.tab-item').forEach(item => item.classList.remove('active'));
+
+      document.getElementById(`page-${tabId}`).classList.add('active');
+      btnEl.classList.add('active');
+    }
+
+    function buildPianoOctave(containerId, tierKey, isGame = false) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      const notes = getOctaveNotes(tierKey);
+      const whiteGroup = document.createElement('div');
+      whiteGroup.className = 'white-keys';
+
+      notes.forEach(n => {
+        const keyEl = document.createElement('div');
+        keyEl.className = `key ${n.type}`;
+        keyEl.setAttribute('data-note', n.note);
+        keyEl.setAttribute('data-freq', n.freq);
+
+        if (n.type === 'white') {
+          keyEl.innerText = n.note;
+          whiteGroup.appendChild(keyEl);
+        } else {
+          keyEl.setAttribute('data-keyindex', n.index);
+          container.appendChild(keyEl);
+        }
+      });
+
+      container.appendChild(whiteGroup);
+      bindPianoEvents(container, isGame);
+    }
+
+    // 1タップでの2回鳴り（疑似マウス重複）を完全にガードするイベント制御
+    function bindPianoEvents(container, isGame = false) {
+      let activeKey = null;
+      let startX = 0, startY = 0;
+      let isVerticalScroll = false;
+      let lastTouchTime = 0;
+
+      function getKeyFromCoords(x, y) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.classList.contains('key') && container.contains(el)) {
+          return el;
+        }
+        return null;
+      }
+
+      function triggerKey(keyEl) {
+        if (!keyEl || activeKey === keyEl) return;
+        if (activeKey) activeKey.classList.remove('active');
+
+        activeKey = keyEl;
+        activeKey.classList.add('active');
+
+        const note = activeKey.getAttribute('data-note');
+        const freq = parseFloat(activeKey.getAttribute('data-freq'));
+        const type = document.getElementById('waveform').value;
+
+        playSingleTone(freq, 0.2, type);
+
+        // ゲーム中でサポート進行中の場合、光った鍵盤を押したら次の音へ進める
+        if (isGame && currentQuestion) {
+          const onlyNotes = currentQuestion.sequence.filter(s => s.type === 'note');
+          if (onlyNotes[currentSupportIndex] && onlyNotes[currentSupportIndex].note === note) {
+            currentSupportIndex++;
+            showNextSupportHint();
+          }
+        }
+
+        if (isRecording && !isGame) {
+          addNote('note', note, freq);
+        }
+      }
+
+      function releaseKey() {
+        if (activeKey) {
+          activeKey.classList.remove('active');
+          activeKey = null;
+        }
+      }
+
+      // タッチイベント
+      container.addEventListener('touchstart', (e) => {
+        lastTouchTime = Date.now();
+        if (e.touches.length > 1) return;
+        isVerticalScroll = false;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+
+        const k = getKeyFromCoords(startX, startY);
+        if (k) triggerKey(k);
+      }, { passive: true });
+
+      container.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 1) return;
+        const curX = e.touches[0].clientX;
+        const curY = e.touches[0].clientY;
+
+        if (!isVerticalScroll && Math.abs(curY - startY) > 10 && Math.abs(curY - startY) > Math.abs(curX - startX)) {
+          isVerticalScroll = true;
+          releaseKey();
+          return;
+        }
+
+        if (isVerticalScroll) return;
+
+        const k = getKeyFromCoords(curX, curY);
+        if (k) triggerKey(k);
+        else releaseKey();
+      }, { passive: true });
+
+      container.addEventListener('touchend', releaseKey, { passive: true });
+      container.addEventListener('touchcancel', releaseKey, { passive: true });
+
+      // マウスイベント（直近にタッチ操作があった場合は二重処理を防ぐために無視）
+      let isMouseDown = false;
+      container.addEventListener('mousedown', (e) => {
+        if (Date.now() - lastTouchTime < 600) return;
+        isMouseDown = true;
+        const k = getKeyFromCoords(e.clientX, e.clientY);
+        if (k) triggerKey(k);
+      });
+
+      container.addEventListener('mousemove', (e) => {
+        if (Date.now() - lastTouchTime < 600 || !isMouseDown) return;
+        const k = getKeyFromCoords(e.clientX, e.clientY);
+        if (k) triggerKey(k);
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (Date.now() - lastTouchTime < 600) return;
+        isMouseDown = false;
+        releaseKey();
+      });
+    }
+
+    function playSingleTone(freq, duration = 0.15, type = 'triangle') {
+      const ctx = getAudioContext();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      const gainVal = getGainMultiplier(type);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function toggleRecordMode() {
+      isRecording = document.getElementById('record-toggle').checked;
+      document.getElementById('record-status-icon').innerText = isRecording ? '🔴' : '⚪';
+      document.getElementById('record-status-text').innerText = isRecording ? '記録モード: ON' : '記録モード: OFF';
+    }
+
+    // 挿入機能対応ノート追加 (伸ばし・休符は記録モードに関わらず登録可)
+    function addNote(type, note, freq) {
+      const newItem = (type === 'extend' || type === 'rest')
+        ? { type, note: type === 'extend' ? '〜' : '休', freq: 0 }
+        : { type: 'note', note, freq };
+
+      if (insertIndex === -1 || insertIndex >= sequence.length - 1) {
+        sequence.push(newItem);
+        insertIndex = sequence.length - 1;
+      } else {
+        sequence.splice(insertIndex + 1, 0, newItem);
+        insertIndex++;
+      }
+
+      renderSequence();
+      updateUI();
+    }
+
+    // 伸ばし・休符は記録ON/OFFに影響されず常に挿入
+    function addSpecial(type) {
+      if (sequence.length === 0 && type === 'extend') return;
+      addNote(type, '', 0);
+    }
+
+    function removeNote(index, event) {
+      if (event) event.stopPropagation();
+      sequence.splice(index, 1);
+
+      if (sequence.length === 0) {
+        insertIndex = -1;
+      } else if (insertIndex >= sequence.length) {
+        insertIndex = sequence.length - 1;
+      } else if (insertIndex > index) {
+        insertIndex--;
+      }
+
+      renderSequence();
+      updateUI();
+    }
+
+    function clearNotes() {
+      sequence = [];
+      insertIndex = -1;
+      renderSequence();
+      updateUI();
+    }
+
+    function selectInsertCursor(index) {
+      insertIndex = index;
+      renderSequence();
+    }
+
+    // カーソル移動 (十字キーボタン)
+    function moveCursor(dir) {
+      if (sequence.length === 0) return;
+      insertIndex = Math.max(-1, Math.min(sequence.length - 1, insertIndex + dir));
+      renderSequence();
+    }
+
+    function renderSequence() {
+      const display = document.getElementById('sequence-display');
+      display.innerHTML = '';
+
+      const startBtn = document.createElement('div');
+      startBtn.className = `cursor-start-btn ${insertIndex === -1 ? 'selected' : ''}`;
+      startBtn.innerText = insertIndex === -1 ? '📍先頭' : '先頭へ';
+      startBtn.onclick = () => selectInsertCursor(-1);
+      display.appendChild(startBtn);
+
+      sequence.forEach((item, index) => {
+        const tag = document.createElement('div');
+        let classType = 'type-note';
+        if (item.type === 'extend') classType = 'type-extend';
+        if (item.type === 'rest') classType = 'type-rest';
+
+        const isSelected = (index === insertIndex);
+        tag.className = `note-tag ${classType} ${isSelected ? 'cursor-selected' : ''}`;
+        tag.id = `note-tag-${index}`;
+        tag.innerHTML = `${item.note} <span class="btn-remove" onclick="removeNote(${index}, event)">×</span>`;
+        tag.onclick = () => {
+          selectInsertCursor(index);
+          if (item.type === 'note') {
+            playSingleTone(item.freq, 0.15, document.getElementById('waveform').value);
+          }
+        };
+
+        display.appendChild(tag);
+      });
+    }
+
+    function shiftSelectedPitch(semitones) {
+      if (insertIndex < 0 || insertIndex >= sequence.length) {
+        alert('楽譜タブで変更したい音符をタップして選択してください。');
+        return;
+      }
+
+      const item = sequence[insertIndex];
+      if (item.type !== 'note') return;
+
+      const currentIdx = allNotePitchMap.findIndex(n => n.note === item.note);
+      if (currentIdx !== -1) {
+        const newIdx = Math.max(0, Math.min(allNotePitchMap.length - 1, currentIdx + semitones));
+        const newTarget = allNotePitchMap[newIdx];
+        item.note = newTarget.note;
+        item.freq = newTarget.freq;
+
+        renderSequence();
+        updateUI();
+        playSingleTone(item.freq, 0.2, document.getElementById('waveform').value);
+      }
+    }
+
+    function shiftSelectedOctave(octaves) {
+      shiftSelectedPitch(octaves * 12);
+    }
+
+    function compileSequence(seq, baseSpeed, baseDur) {
+      const events = [];
+      let currentTime = 0;
+
+      for (let i = 0; i < seq.length; i++) {
+        const item = seq[i];
+
+        if (item.type === 'note') {
+          let duration = baseDur;
+          let extendCount = 0;
+
+          for (let j = i + 1; j < seq.length; j++) {
+            if (seq[j].type === 'extend') {
+              extendCount++;
+            } else {
+              break;
+            }
+          }
+
+          duration += extendCount * baseSpeed;
+          events.push({
+            seqIndex: i,
+            freq: item.freq,
+            startTime: currentTime,
+            duration: duration
+          });
+
+          currentTime += baseSpeed;
+        } else if (item.type === 'extend' || item.type === 'rest') {
+          currentTime += baseSpeed;
+        }
+      }
+
+      return events;
+    }
+
+    function playCurrentSFX() {
+      if (sequence.length === 0 || isPlayingSequence) return;
+      const ctx = getAudioContext();
+      const now = ctx.currentTime;
+      const type = document.getElementById('waveform').value;
+      const speed = parseFloat(document.getElementById('speed').value);
+      const dur = parseFloat(document.getElementById('duration').value);
+
+      const events = compileSequence(sequence, speed, dur);
+      const gainVal = getGainMultiplier(type);
+      isPlayingSequence = true;
+
+      events.forEach((e, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const startTime = now + e.startTime;
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(e.freq, startTime);
+
+        gain.gain.setValueAtTime(gainVal, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + e.duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        setTimeout(() => {
+          highlightNoteTag(e.seqIndex);
+        }, e.startTime * 1000);
+
+        osc.start(startTime);
+        osc.stop(startTime + e.duration);
+
+        if (idx === events.length - 1) {
+          setTimeout(() => {
+            clearNoteHighlights();
+            isPlayingSequence = false;
+          }, (e.startTime + e.duration) * 1000);
+        }
+      });
+    }
+
+    function highlightNoteTag(index) {
+      clearNoteHighlights();
+      const tag = document.getElementById(`note-tag-${index}`);
+      if (tag) {
+        tag.classList.add('playing-now');
+      }
+    }
+
+    function clearNoteHighlights() {
+      document.querySelectorAll('.note-tag').forEach(t => t.classList.remove('playing-now'));
+    }
+
+    function generateRandomSFX() {
+      const waveforms = ['triangle', 'square', 'sine', 'sawtooth'];
+      document.getElementById('waveform').value = waveforms[Math.floor(Math.random() * waveforms.length)];
+      document.getElementById('speed').value = (0.05 + Math.random() * 0.08).toFixed(2);
+      document.getElementById('duration').value = (0.1 + Math.random() * 0.2).toFixed(2);
+
+      sequence = [];
+      const noteCount = 5 + Math.floor(Math.random() * 6);
+      let lastIndex = Math.floor(Math.random() * allNotePitchMap.length);
+
+      for (let i = 0; i < noteCount; i++) {
+        const r = Math.random();
+        if (r < 0.15 && i > 0) {
+          sequence.push({ type: 'extend', note: '〜', freq: 0 });
+        } else if (r < 0.25 && i > 0) {
+          sequence.push({ type: 'rest', note: '休', freq: 0 });
+        } else {
+          const step = Math.floor(Math.random() * 5) - 2;
+          lastIndex = Math.max(0, Math.min(allNotePitchMap.length - 1, lastIndex + step));
+          const target = allNotePitchMap[lastIndex];
+          sequence.push({ type: 'note', note: target.note, freq: target.freq });
+        }
+      }
+
+      insertIndex = sequence.length - 1;
+      renderSequence();
+      updateUI();
+      playCurrentSFX();
+    }
+
+    // --- 歌詞当てゲーム ロジック ---
+    function prepareGameQuestions() {
+      const userSongs = getSavedSFXList();
+      gameQuestionsPool = [...userSongs, ...defaultPresetSongs];
+    }
+
+    function startGame() {
+      prepareGameQuestions();
+      clearInterval(gameTimerInterval);
+      gameTimeLeft = 60;
+
+      currentQuestion = gameQuestionsPool[Math.floor(Math.random() * gameQuestionsPool.length)];
+      currentSupportIndex = 0;
+
+      document.getElementById('game-answer-title').style.display = 'none';
+      document.getElementById('game-question-lyrics').innerText = currentQuestion.lyrics || `「${currentQuestion.name}」のメロディを演奏してね！`;
+
+      updateGameTimerDisplay();
+      gameTimerInterval = setInterval(() => {
+        gameTimeLeft--;
+        updateGameTimerDisplay();
+        if (gameTimeLeft <= 0) {
+          clearInterval(gameTimerInterval);
+          alert('タイムアップ！次の問題に進みましょう。');
+          nextGameQuestion();
+        }
+      }, 1000);
+    }
+
+    function updateGameTimerDisplay() {
+      const m = String(Math.floor(gameTimeLeft / 60)).padStart(2, '0');
+      const s = String(gameTimeLeft % 60).padStart(2, '0');
+      document.getElementById('game-timer').innerText = `${m}:${s}`;
+    }
+
+    function handleGameCorrect() {
+      clearInterval(gameTimerInterval);
+      if (!currentQuestion) return;
+
+      document.getElementById('game-answer-title').innerText = `🎉 正解！『${currentQuestion.name}』`;
+      document.getElementById('game-answer-title').style.display = 'block';
+
+      // 正解曲を美しく自動演奏再生
+      playGameItemSequence(currentQuestion);
+    }
+
+    function nextGameQuestion() {
+      prepareGameQuestions();
+      const randomIndex = Math.floor(Math.random() * gameQuestionsPool.length);
+      currentQuestion = gameQuestionsPool[randomIndex];
+      currentSupportIndex = 0;
+
+      document.getElementById('game-answer-title').style.display = 'none';
+      document.getElementById('game-question-lyrics').innerText = currentQuestion.lyrics || `「${currentQuestion.name}」のメロディを演奏してね！`;
+    }
+
+    // サポートヒント（音なしで鍵盤のみ発光し、タップされたら順次次の音へ進行）
+    function showGameSupport() {
+      showNextSupportHint();
+    }
+
+    function showNextSupportHint() {
+      clearKeyGlows();
+      if (!currentQuestion || !currentQuestion.sequence) return;
+
+      const onlyNotes = currentQuestion.sequence.filter(s => s.type === 'note');
+      if (currentSupportIndex >= onlyNotes.length) {
+        currentSupportIndex = 0; // 一巡したら最初に戻る
+      }
+
+      const targetNote = onlyNotes[currentSupportIndex];
+      if (!targetNote) return;
+
+      document.querySelectorAll('#page-game .key').forEach(key => {
+        if (key.getAttribute('data-note') === targetNote.note) {
+          const isWhite = key.classList.contains('white');
+          const glowClass = isWhite ? 'hint-glow-white' : 'hint-glow-black';
+          key.classList.add(glowClass);
+        }
+      });
+    }
+
+    function clearKeyGlows() {
+      document.querySelectorAll('#page-game .key').forEach(k => {
+        k.classList.remove('hint-glow-white', 'hint-glow-black');
+      });
+    }
+
+    function playGameItemSequence(item) {
+      const ctx = getAudioContext();
+      const now = ctx.currentTime;
+      const events = compileSequence(item.sequence, item.speed || 0.12, item.duration || 0.20);
+      const gainVal = getGainMultiplier(item.waveform || 'triangle');
+
+      events.forEach(e => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const startTime = now + e.startTime;
+
+        osc.type = item.waveform || 'triangle';
+        osc.frequency.setValueAtTime(e.freq, startTime);
+
+        gain.gain.setValueAtTime(gainVal, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + e.duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(startTime);
+        osc.stop(startTime + e.duration);
+      });
+    }
+
+    function updateUI() {
+      const speed = document.getElementById('speed').value;
+      const dur = document.getElementById('duration').value;
+      document.getElementById('val-speed').innerText = speed + ' 秒';
+      document.getElementById('val-dur').innerText = dur + ' 秒';
+    }
+
+    function showConfirmModal(title, msg, onConfirm) {
+      document.getElementById('modal-title').innerText = title;
+      document.getElementById('modal-msg').innerText = msg;
+      const confirmBtn = document.getElementById('modal-confirm-btn');
+
+      confirmBtn.onclick = () => {
+        onConfirm();
+        closeModal();
+      };
+
+      document.getElementById('confirm-modal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('confirm-modal').classList.remove('active');
+    }
+
+    function confirmClearNotes() {
+      if (sequence.length === 0) return;
+      showConfirmModal('クリアの確認', '作成中の音符をすべて削除しますか？', () => {
+        clearNotes();
+      });
+    }
+
+    function saveSFX() {
+      const nameInput = document.getElementById('sfx-name');
+      const name = nameInput.value.trim() || `曲 ${new Date().toLocaleTimeString('ja-JP', {hour: '2-digit', minute:'2-digit'})}`;
+
+      if (sequence.length === 0) {
+        alert('音符を入力してください。');
+        return;
+      }
+
+      const sfxData = {
+        id: Date.now(),
+        name: name,
+        sequence: [...sequence],
+        waveform: document.getElementById('waveform').value,
+        speed: parseFloat(document.getElementById('speed').value),
+        duration: parseFloat(document.getElementById('duration').value),
+        lyrics: `「${name}」`
+      };
+
+      const list = getSavedSFXList();
+      list.unshift(sfxData);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+
+      nameInput.value = '';
+      loadSavedList();
+      alert(`「${name}」を保存しました！`);
+    }
+
+    function getSavedSFXList() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (!data) {
+        // 初回のみデフォルト童謡データをローカルストレージへ初期登録
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultPresetSongs));
+        return defaultPresetSongs;
+      }
+      return JSON.parse(data);
+    }
+
+    function loadSavedList() {
+      const list = getSavedSFXList();
+      const container = document.getElementById('saved-list');
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = '<div style="font-size:0.8rem; color:#64748b; text-align:center;">保存された曲はありません</div>';
+        return;
+      }
+
+      list.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'saved-item';
+        div.innerHTML = `
+          <span class="saved-item-title">${item.name}</span>
+          <div class="saved-item-actions">
+            <button class="btn-sm btn-action play" style="color:#0f172a;" onclick="playSavedSFX(${item.id})">▶</button>
+            <button class="btn-sm btn-code" onclick="copyJSCodeForSFX(${item.id})">JS</button>
+            <button class="btn-sm btn-action clear" onclick="loadSFXToEditor(${item.id})">編集</button>
+            <button class="btn-sm btn-modal danger" style="padding: 4px 8px;" onclick="confirmDeleteSFX(${item.id})">削除</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function playSavedSFX(id) {
+      const item = getSavedSFXList().find(s => s.id === id);
+      if (!item) return;
+
+      playGameItemSequence(item);
+    }
+
+    function copyJSCodeForSFX(id) {
+      const item = getSavedSFXList().find(s => s.id === id);
+      if (!item) return;
+
+      const events = compileSequence(item.sequence, item.speed || 0.12, item.duration || 0.20);
+      const eventsJson = JSON.stringify(events);
+      const gainVal = getGainMultiplier(item.waveform || 'triangle');
+
+      const code = `function playSFX_${item.id}() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AudioCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
+  
+  const events = ${eventsJson};
+  const gainVal = ${gainVal};
+
+  events.forEach(e => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const startTime = now + e.startTime;
+
+    osc.type = '${item.waveform || 'triangle'}';
+    osc.frequency.setValueAtTime(e.freq, startTime);
+    gain.gain.setValueAtTime(gainVal, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + e.duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(startTime);
+    osc.stop(startTime + e.duration);
+  });
+}`;
+
+      copyToClipboard(code, `「${item.name}」のJSコードをコピーしました！`);
+    }
+
+    function loadSFXToEditor(id) {
+      const item = getSavedSFXList().find(s => s.id === id);
+      if (!item) return;
+
+      sequence = [...item.sequence];
+      insertIndex = sequence.length - 1;
+      document.getElementById('waveform').value = item.waveform || 'triangle';
+      document.getElementById('speed').value = item.speed || 0.08;
+      document.getElementById('duration').value = item.duration || 0.15;
+
+      renderSequence();
+      updateUI();
+      switchTab('instrument', document.querySelectorAll('.tab-item')[0]);
+    }
+
+    function confirmDeleteSFX(id) {
+      const item = getSavedSFXList().find(s => s.id === id);
+      if (!item) return;
+
+      showConfirmModal('削除の確認', `「${item.name}」を削除してもよろしいですか？`, () => {
+        deleteSFX(id);
+      });
+    }
+
+    function deleteSFX(id) {
+      let list = getSavedSFXList();
+      list = list.filter(s => s.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      loadSavedList();
+    }
+
+    function exportBackup() {
+      const list = getSavedSFXList();
+      if (list.length === 0) {
+        alert('保存されたデータがありません。');
+        return;
+      }
+
+      const jsonStr = JSON.stringify(list, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `music_maker_backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const importedList = JSON.parse(e.target.result);
+          if (Array.isArray(importedList)) {
+            showConfirmModal('復元の確認', '現在の保存データにバックアップデータを追加・結合しますか？', () => {
+              const currentList = getSavedSFXList();
+              const merged = [...importedList, ...currentList];
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+              loadSavedList();
+              alert('データを復元しました。');
+            });
+          } else {
+            alert('無効なファイル形式です。');
+          }
+        } catch (err) {
+          alert('ファイルの読み込みに失敗しました。');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function copyToClipboard(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => alert(msg));
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        alert(msg);
+      }
+    }
+
+    // 楽器タブ 鍵盤生成
+    buildPianoOctave('tier-hi', 'hi');
+    buildPianoOctave('tier-top', 'top');
+    buildPianoOctave('tier-mid', 'mid');
+    buildPianoOctave('tier-bot', 'bot');
+
+    // ゲームタブ 鍵盤生成
+    buildPianoOctave('game-tier-hi', 'hi', true);
+    buildPianoOctave('game-tier-top', 'top', true);
+    buildPianoOctave('game-tier-mid', 'mid', true);
+    buildPianoOctave('game-tier-bot', 'bot', true);
+
+    // 初期サンプル音符
+    addNote('note', 'B4', 493.88);
+    addNote('extend', '', 0);
+    addNote('note', 'E5', 659.25);
+
+    loadSavedList();
+  </script>
+</body>
+</html>
